@@ -47,7 +47,7 @@ export class SpeechAnalysisApiService {
 
   private readonly WHISPER_MODEL = 'whisper-large-v3-turbo';
   private readonly API_BASE = environment.apiUrl;
-  private readonly REQUEST_TIMEOUT_MS = 30000;
+  private readonly REQUEST_TIMEOUT_MS = 120000;
 
   analyzeSpeech(audioBlob: Blob, category: string): Observable<AnalyzeSpeechForFeedbackOutput> {
     return from(this.analyzeWithGroq(audioBlob, category));
@@ -86,15 +86,14 @@ export class SpeechAnalysisApiService {
     return this.mapToFeedbackOutput(feedback, transcription, category, pauseStats, rag_metadata);
   }
 
-  // ── Step 1: Whisper transcription ─────────────────────────────────────────
-
+ // transcription sa audio
   private async transcribeAudio(audioBlob: Blob): Promise<WhisperResponse> {
     const ext = (audioBlob.type.split('/')[1] || 'wav').replace('x-', '');
     const formData = new FormData();
     formData.append('file', audioBlob, `speech.${ext}`);
     formData.append('model', this.WHISPER_MODEL);
     formData.append('response_format', 'verbose_json');
-    formData.append('timestamp_granularities[]', 'word');
+    formData.append('timestamp_granularities[]', 'word'); //built in whisper feature para ma identify ang time stamps
     formData.append('prompt', 'Um, uh, like, you know, basically, so, right, okay, hmm, mm.');
 
     const response = await this.fetchWithTimeout(`${this.API_BASE}/api/transcribe`, {
@@ -177,7 +176,7 @@ export class SpeechAnalysisApiService {
     return parseFloat(total.toFixed(1));
   }
 
-  // ── Mapping ────────────────────────────────────────────────────────────────
+  
 
   private mapToFeedbackOutput(
     r: any,
