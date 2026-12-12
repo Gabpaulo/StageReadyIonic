@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, NgZone, OnInit } from '@angular/core';
 import { AdaptiveLearningService, QuizQuestion } from '../../services/adaptive-learning.service';
 import { FirebaseService } from '../../services/firebase.service';
 
@@ -83,7 +83,9 @@ export class WebKnowledgeBaseComponent implements OnInit {
 
   constructor(
     private adaptiveLearning: AdaptiveLearningService,
-    private firebaseService: FirebaseService
+    private firebaseService: FirebaseService,
+    private zone: NgZone,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
@@ -167,7 +169,11 @@ export class WebKnowledgeBaseComponent implements OnInit {
       console.error('Quiz generation failed:', e);
       if (request === this.quizRequest) this.quizError = 'Couldn\'t generate your quiz. Check your connection and try again.';
     } finally {
-      if (request === this.quizRequest) this.quizLoading = false;
+      // The quiz arrives after a Firestore read + backend call; refresh explicitly so it shows right away
+      this.zone.run(() => {
+        if (request === this.quizRequest) this.quizLoading = false;
+        this.cdr.detectChanges();
+      });
     }
   }
 

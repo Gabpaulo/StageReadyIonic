@@ -3,8 +3,6 @@ import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { ServiceWorkerModule } from '@angular/service-worker';
 
-import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
 import { environment } from '../environments/environment';
 
 import { IonicModule } from '@ionic/angular';
@@ -16,8 +14,8 @@ import { BadgeUnlockPopupComponent } from './components/badge-unlock-popup/badge
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
-const app=initializeApp(environment.firebaseConfig);
-export const auth = getAuth(app);
+// Firebase is initialised in FirebaseService (inside Angular's zone). Initialising it
+// here at module load ran Auth outside the zone, so its callbacks skipped change detection.
 
 @NgModule({
   declarations: [AppComponent, BadgeUnlockPopupComponent],
