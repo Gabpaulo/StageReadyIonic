@@ -1,4 +1,4 @@
-import { Component, OnDestroy, NgZone, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, NgZone, OnInit } from '@angular/core';
 import { Location } from '@angular/common';
 import { Router } from '@angular/router';
 import { PracticeScript, DimensionKey } from '../../data/practice-scripts.data';
@@ -81,7 +81,8 @@ export class PracticeModePage implements OnInit, OnDestroy {
     private practiceScripts: PracticeScriptService,
     private firebaseService: FirebaseService,
     private audioRecorder: AudioRecorderService,
-    private analysisApi: SpeechAnalysisApiService
+    private analysisApi: SpeechAnalysisApiService,
+    private cdr: ChangeDetectorRef
   ) {
     // Read navigation state before it's cleared (only available during navigation)
     const nav = this.router.getCurrentNavigation();
@@ -423,13 +424,18 @@ export class PracticeModePage implements OnInit, OnDestroy {
       const blob = await this.audioRecorder.getWavBlob();
       if (!blob || !this.selectedScript) throw new Error('No audio recorded');
 
-      this.results = await this.analysisApi.analyzePracticeSession(
+      const results = await this.analysisApi.analyzePracticeSession(
         blob,
         this.selectedScript.rawText,
         this.selectedScript.category,
         this.selectedScript.targetDimensions
       );
-      this.step = 'results';
+      // Show results immediately, even if the await resumed outside Angular's zone
+      this.ngZone.run(() => {
+        this.results = results;
+        this.step = 'results';
+        this.cdr.detectChanges();
+      });
 
       // Save session data for ML training dataset (fire-and-forget)
       const uid = this.firebaseService.auth.currentUser?.uid;
@@ -437,8 +443,11 @@ export class PracticeModePage implements OnInit, OnDestroy {
         this.savePracticeSessionData(uid).catch(() => { /* silently skip */ });
       }
     } catch (e: any) {
-      this.analysisError = e?.message ?? 'Analysis failed. Please try again.';
-      this.step = 'results';
+      this.ngZone.run(() => {
+        this.analysisError = e?.message ?? 'Analysis failed. Please try again.';
+        this.step = 'results';
+        this.cdr.detectChanges();
+      });
     }
   }
 

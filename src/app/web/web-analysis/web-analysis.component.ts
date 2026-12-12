@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { Router } from '@angular/router';
 import { AudioRecorderService } from '../../services/audio-recorder.service';
@@ -43,7 +43,9 @@ export class WebAnalysisComponent implements OnInit, OnDestroy {
     private gamificationService: GamificationService,
     private firebaseService: FirebaseService,
     private snackBar: MatSnackBar,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private zone: NgZone,
+    private cdr: ChangeDetectorRef
   ) {
     console.log('WebAnalysisComponent constructor called');
     
@@ -236,10 +238,13 @@ export class WebAnalysisComponent implements OnInit, OnDestroy {
 
     this.speechAnalysisApi.analyzeSpeech(submissionBlob, this.speechType).subscribe({
       next: async (feedback: AnalyzeSpeechForFeedbackOutput) => {
-        this.isLoading = false;
-        this.snackBar.open('Analysis complete!', 'Close', { duration: 2000 });
-
-        this.router.navigate(['/web/feedback'], { state: { feedback } });
+        // Re-enter Angular explicitly so the feedback page renders as soon as the backend replies
+        this.zone.run(() => {
+          this.isLoading = false;
+          this.cdr.detectChanges();
+          this.snackBar.open('Analysis complete!', 'Close', { duration: 2000 });
+          this.router.navigate(['/web/feedback'], { state: { feedback } });
+        });
 
         const audioBlob = this.audioBlob;
         const speechType = this.speechType;
@@ -284,9 +289,12 @@ export class WebAnalysisComponent implements OnInit, OnDestroy {
       },
       error: (err: any) => {
         console.error('Analysis error', err);
-        this.isLoading = false;
-        const errorMessage = err.message || 'Analysis failed. Please try again.';
-        this.snackBar.open(errorMessage, 'Close', { duration: 4000 });
+        this.zone.run(() => {
+          this.isLoading = false;
+          this.cdr.detectChanges();
+          const errorMessage = err.message || 'Analysis failed. Please try again.';
+          this.snackBar.open(errorMessage, 'Close', { duration: 4000 });
+        });
       }
     });
   }

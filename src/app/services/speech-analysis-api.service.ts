@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, NgZone } from '@angular/core';
 import { Observable, from } from 'rxjs';
 import { AnalyzeSpeechForFeedbackOutput } from '../models/speech-analysis.model';
 import { environment } from '../../environments/environment';
@@ -49,8 +49,25 @@ export class SpeechAnalysisApiService {
   private readonly API_BASE = environment.apiUrl;
   private readonly REQUEST_TIMEOUT_MS = 120000;
 
+  constructor(private zone: NgZone) {}
+
   analyzeSpeech(audioBlob: Blob, category: string): Observable<AnalyzeSpeechForFeedbackOutput> {
-    return from(this.analyzeWithGroq(audioBlob, category));
+    return from(this.inZone(this.analyzeWithGroq(audioBlob, category)));
+  }
+
+  /**
+   * The analysis is a long chain of fetches and awaits (~20-40 s). If any link
+   * resolves outside Angular's zone, change detection never runs and the page
+   * only updates on the next unrelated event (e.g. switching browser tabs).
+   * Settling the final promise inside zone.run guarantees a UI refresh.
+   */
+  private inZone<T>(promise: Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      promise.then(
+        value => this.zone.run(() => resolve(value)),
+        error => this.zone.run(() => reject(error))
+      );
+    });
   }
 
   private createTimeoutController(timeoutMs = this.REQUEST_TIMEOUT_MS): AbortController {
@@ -332,7 +349,16 @@ export class SpeechAnalysisApiService {
 
   // ── Practice Mode Analysis ─────────────────────────────────────────────────
 
-  async analyzePracticeSession(
+  analyzePracticeSession(
+    audioBlob: Blob,
+    scriptText: string,
+    category: string,
+    targetDimensions: string[]
+  ): Promise<PracticeAnalysisResult> {
+    return this.inZone(this.runPracticeAnalysis(audioBlob, scriptText, category, targetDimensions));
+  }
+
+  private async runPracticeAnalysis(
     audioBlob: Blob,
     scriptText: string,
     category: string,
